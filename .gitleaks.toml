@@ -1,0 +1,8 @@
+# gitleaks configuration, used by the "Secrets (gitleaks)" PR check.
+# We use gitleaks' built-in rule set unchanged. If a false positive ever
+# appears, add a narrow allowlist entry here with a comment explaining why;
+# never allowlist whole folders.
+title = "forum gitleaks config"
+
+[extend]
+useDefault = true

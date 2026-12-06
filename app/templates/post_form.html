@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{# The form posts to the page it is shown on (/posts/new or /posts/<id>/edit). #}
+<form method="post" action="{{ request.path }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="title">Title</label>
+  <input id="title" name="title" value="{{ title or '' }}" maxlength="200" required>
+  <label for="body">Text</label>
+  <textarea id="body" name="body" rows="10" maxlength="10000" required>{{ body or '' }}</textarea>
+  <button type="submit">Save</button>
+</form>
+<p><a href="{{ url_for('index') }}">Cancel</a></p>
+{% endblock %}

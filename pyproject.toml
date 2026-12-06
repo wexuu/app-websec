@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+# E/F = pycodestyle and pyflakes (basic errors), I = import order,
+# B = likely bugs, S = security checks (bandit rules).
+select = ["E", "F", "I", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest uses plain "assert" (S101), and tests contain made-up passwords
+# for throwaway test accounts (S105, S106, S107).
+"tests/*" = ["S101", "S105", "S106", "S107"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

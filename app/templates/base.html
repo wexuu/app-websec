@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Forum{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-name" href="{{ url_for('index') }}">Forum</a>
+    <nav class="site-nav">
+      {% if g.user %}
+        <a href="{{ url_for('forum.new_post') }}">New post</a>
+        <span>Signed in as {{ g.user.username }}{% if g.user.role == "moderator" %} (moderator){% endif %}</span>
+        <a href="{{ url_for('account.index') }}">Account</a>
+        {# Logout changes state, so it is a POST form with a CSRF token, never a link. #}
+        <form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="content">
+    {% for message in get_flashed_messages() %}
+      <p class="notice">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

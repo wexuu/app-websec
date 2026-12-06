@@ -1,0 +1,87 @@
+name: Release to production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+env:
+  CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+  IMAGE_NAME: ${{ vars.DOCKER_REPOSITORY }}/forum
+  # Unique per run attempt. If anyone created it first, the push fails, so it can only hold this run's image.
+  IMAGE_TAG: ${{ vars.DOCKER_REPOSITORY }}/forum:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+  SERVICE: ws-prod-run
+  JOB: ws-prod-migrate
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  HOST: ${{ vars.PRODUCTION_HOST }}
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PROD_DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      # Always build from this checkout. The push fails if the tag already exists (immutable tags).
+      - run: docker build -t "$IMAGE_TAG" .
+      - name: Trivy (same policy as the PR check, before the push)
+        run: |
+          docker save "$IMAGE_TAG" -o image.tar
+          docker run --rm -v "$PWD:/work:ro" "$TRIVY_IMAGE" image --input /work/image.tar \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile /work/.trivyignore
+      - run: docker push "$IMAGE_TAG"
+      - name: Digest of the pushed image
+        id: image
+        run: |
+          image="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE_TAG")"
+          [[ "$image" =~ ^"$IMAGE_NAME"@sha256:[0-9a-f]{64}$ ]] || { echo "::error::Unexpected digest: $image"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Migrate (Cloud Run job, waits for the result)
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          gcloud run jobs update "$JOB" --image "$IMAGE" --region "$REGION" --quiet
+          gcloud run jobs execute "$JOB" --region "$REGION" --wait
+      - name: Deploy by digest
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --quiet
+      - name: Health check
+        run: |
+          for attempt in $(seq 1 15); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "https://$HOST/healthz" || true)"
+            echo "Attempt $attempt: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1
+      - name: Summary
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          {
+            echo "### Production release"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Tag: \`$IMAGE_TAG\`"
+            echo "- Image: \`$IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"

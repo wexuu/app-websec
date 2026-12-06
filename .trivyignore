@@ -1,0 +1,8 @@
+# Trivy exceptions. Empty on purpose: the image scan already ignores
+# vulnerabilities that have no fix yet (--ignore-unfixed), and everything with
+# a fix must be fixed.
+#
+# Only if a fixable finding truly cannot be fixed in time, add ONE line per ID
+# with the reason above it and an expiry date, so the exception ends by itself:
+#   # Reason: <why it does not affect us>, approved by <name> on <date>
+#   CVE-2026-00000 exp:2026-12-31

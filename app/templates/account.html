@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<h1>Account</h1>
+
+<h2>Password</h2>
+<p><a class="button" href="{{ url_for('account.change_password') }}">Change password</a></p>
+
+<h2>Two-factor authentication</h2>
+{% if totp_enabled %}
+  <p>Two-factor authentication is <strong>on</strong>. Recovery codes left: {{ codes_left }}.</p>
+  <p><a class="button" href="{{ url_for('account.totp_disable') }}">Turn two-factor authentication off</a></p>
+{% else %}
+  <p>Two-factor authentication is <strong>off</strong>. With it on, logging in also needs a
+    6-digit code from an authenticator app on your phone.</p>
+  {# Starting the setup creates a new secret, so it is a POST with a CSRF token. #}
+  <form method="post" action="{{ url_for('account.totp_start') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Turn two-factor authentication on</button>
+  </form>
+{% endif %}
+{% endblock %}

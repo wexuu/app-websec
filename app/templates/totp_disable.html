@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Turn off two-factor authentication{% endblock %}
+{% block content %}
+<h1>Turn off two-factor authentication</h1>
+<p>Type a current 6-digit code from your app, or one of your recovery codes.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="{{ url_for('account.totp_disable') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="code">Code</label>
+  <input id="code" name="code" autocomplete="one-time-code" maxlength="64" required>
+  <button type="submit">Turn off</button>
+</form>
+<p><a href="{{ url_for('account.index') }}">Cancel</a></p>
+{% endblock %}

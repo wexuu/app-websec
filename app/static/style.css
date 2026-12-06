@@ -1,0 +1,161 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #222;
+  background: #f6f7f9;
+}
+
+.site-header {
+  padding: 1rem 1.5rem;
+  background: #1f3a5f;
+}
+
+.site-name {
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.content {
+  max-width: 42rem;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+a {
+  color: #1f3a5f;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #fff;
+}
+
+.site-nav a {
+  color: #fff;
+}
+
+.inline-form {
+  display: inline;
+}
+
+form label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: bold;
+}
+
+form input {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  padding: 0.4rem;
+  box-sizing: border-box;
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}
+
+.site-nav button {
+  margin-top: 0;
+}
+
+.error {
+  padding: 0.5rem 1rem;
+  border-left: 4px solid #b00020;
+  background: #fdecee;
+}
+
+.notice {
+  padding: 0.5rem 1rem;
+  border-left: 4px solid #1f6f3f;
+  background: #e8f5ec;
+}
+
+/* Forum */
+textarea {
+  display: block;
+  width: 100%;
+  max-width: 42rem;
+  padding: 0.4rem;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.card {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  background: #fff;
+  border: 1px solid #d8dce2;
+  border-radius: 4px;
+}
+
+.card h1,
+.card h2 {
+  margin: 0.5rem 0;
+}
+
+.meta {
+  margin: 0;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+/* User text is plain text: show its line breaks with CSS, not with HTML. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.actions .inline-form button {
+  margin-top: 0;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.4rem 1rem;
+  border: 1px solid #1f3a5f;
+  border-radius: 2px;
+  text-decoration: none;
+}
+
+.pager a {
+  margin-right: 1rem;
+}
+
+.qr-code {
+  background: #fff;
+  border: 1px solid #ccc;
+}
+
+.secret {
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+}
+
+.recovery-codes {
+  font-size: 1.1rem;
+  line-height: 2;
+}

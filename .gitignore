@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local secrets: never commit
+.env
+
+# Temporary credentials file written by the Google auth action in CI
+gha-creds-*.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

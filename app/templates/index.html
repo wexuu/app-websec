@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Posts</h1>
+{% if g.user %}
+<p><a class="button" href="{{ url_for('forum.new_post') }}">New post</a></p>
+{% else %}
+<p><a href="{{ url_for('auth.login') }}">Log in</a> to write a post or comment.</p>
+{% endif %}
+{% for post in posts %}
+<article class="card">
+  <h2><a href="{{ url_for('forum.view_post', post_id=post.id) }}">{{ post.title }}</a></h2>
+  <p class="meta">by {{ post.username }} on {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+</article>
+{% else %}
+<p>No posts yet.</p>
+{% endfor %}
+<p class="pager">
+  {% if page > 1 %}<a href="{{ url_for('index', page=page - 1) }}">Newer posts</a>{% endif %}
+  {% if has_next %}<a href="{{ url_for('index', page=page + 1) }}">Older posts</a>{% endif %}
+</p>
+{% endblock %}

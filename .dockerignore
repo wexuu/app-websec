@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+# Temporary credentials file written by the Google auth action in CI
+gha-creds-*.json
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests
+docker-compose.yml
+Dockerfile
+rules.tsv

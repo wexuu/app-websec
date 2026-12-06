@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes{% endblock %}
+{% block content %}
+<h1>Two-factor authentication is on</h1>
+<p class="notice">Save these recovery codes now, for example on paper. Each one works
+  <strong>once</strong>, instead of a code from your phone, if you lose your phone.
+  They are shown only this one time.</p>
+<ul class="recovery-codes">
+  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+</ul>
+<p>You were logged out on all other devices.</p>
+<p><a class="button" href="{{ url_for('account.index') }}">I have saved the codes</a></p>
+{% endblock %}

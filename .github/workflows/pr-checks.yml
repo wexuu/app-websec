@@ -1,0 +1,196 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [staging, main]
+
+permissions: {}
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+
+  tests:
+    name: Tests (pytest + PostgreSQL)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17@sha256:846a7ddaa67a4b354ae1d21087b683901aa6113a4ed626d3787cfbf6c85e3e07
+        env:
+          POSTGRES_USER: forum
+          POSTGRES_PASSWORD: ci-only-owner-password
+          POSTGRES_DB: forum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U forum -d forum"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://forum:ci-only-owner-password@localhost:5432/forum
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -rs
+
+  semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install semgrep==1.185.0
+      - run: >-
+          semgrep scan --error --metrics=off
+          --config p/python --config p/flask
+          --config p/dockerfile --config p/github-actions
+
+  pip-audit:
+    name: SCA (pip-audit)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit --strict -r requirements.txt -r requirements-dev.txt
+
+  gitleaks:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: >-
+          docker run --rm --user "$(id -u):$(id -g)"
+          -v "$PWD:/repo" "$GITLEAKS_IMAGE"
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --verbose
+
+  container:
+    name: Container (build + Trivy image scan)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t forum:ci .
+      - name: The image does not run as root
+        run: |
+          user_id="$(docker run --rm --entrypoint id forum:ci -u)"
+          echo "Container runs as uid $user_id"
+          test "$user_id" != "0"
+      - run: docker save forum:ci -o image.tar
+      - name: Trivy (fail on fixable HIGH/CRITICAL)
+        run: >-
+          docker run --rm -v "$PWD:/work" "$TRIVY_IMAGE"
+          image --input /work/image.tar
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --ignorefile /work/.trivyignore
+
+  # Required only by the main ruleset; on PRs into staging it passes without checking anything.
+  source-branch:
+    name: Source branch is staging
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          if [ "$BASE_REF" != "main" ]; then
+            echo "PR into $BASE_REF: rule applies only to PRs into main."
+            exit 0
+          fi
+          if [ "$HEAD_REF" = "staging" ] && [ "$HEAD_REPO" = "$THIS_REPO" ]; then
+            echo "OK: staging of this repository."
+            exit 0
+          fi
+          echo "::error::PRs into main must come from the staging branch of this repository."
+          exit 1
+
+  comment:
+    name: Results comment
+    needs: [lint, tests, semgrep, pip-audit, gitleaks, container, source-branch]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Build and post the results table
+        run: |
+          marker='<!-- pr-checks-results -->'
+          names='{"lint":"Lint (ruff)","tests":"Tests (pytest + PostgreSQL)","semgrep":"SAST (Semgrep)",
+            "pip-audit":"SCA (pip-audit)","gitleaks":"Secrets (gitleaks)",
+            "container":"Container (build + Trivy image scan)","source-branch":"Source branch is staging"}'
+          rows="$(jq -r --argjson names "$names" '. as $r | $names | to_entries[] |
+            ($r[.key].result // "missing") as $res |
+            "| \(.value) | \({"success":"pass","failure":"FAIL"}[$res] // $res) |"
+          ' <<<"$RESULTS")"
+          body="$(printf '%s\n### PR checks for %s\n\n| Check | Result |\n|---|---|\n%s\n' "$marker" "${SHA:0:7}" "$rows")"
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+
+          id="$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" \
+            | head -n 1)" || id=""
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null \
+              || echo "::warning::Could not update the comment (read-only token on fork or Dependabot PRs)."
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null \
+              || echo "::warning::Could not post the comment (read-only token on fork or Dependabot PRs)."
+          fi

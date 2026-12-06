@@ -1,0 +1,21 @@
+# Runtime dependencies, exact versions (transitive ones too).
+Flask==3.1.3
+Flask-WTF==1.3.0
+argon2-cffi==25.1.0
+cryptography==50.0.2
+gunicorn==27.0.1
+psycopg[binary]==3.3.9
+pyotp==2.10.0
+segno==1.6.6
+# Pinned because Flask, Flask-WTF, argon2-cffi and cryptography need them;
+# listed so the build is repeatable.
+blinker==1.9.0
+click==8.5.1
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Werkzeug==3.1.9
+WTForms==3.3.2
+argon2-cffi-bindings==26.2.0
+cffi==2.1.1
+pycparser==3.12
