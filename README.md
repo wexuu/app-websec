@@ -16,8 +16,8 @@ flowchart TD
   LB --> CA[Cloud Armor: WAF rules, Cloudflare-only allow list, default deny]
   CA -->|staging.domain| RS[Cloud Run: staging]
   CA -->|domain| RP[Cloud Run: production]
-  RS --> DB[(Cloud SQL PostgreSQL: private IP, TLS)]
-  RP --> DB
+  RS --> DBS[(Cloud SQL PostgreSQL staging: private IP, TLS)]
+  RP --> DBP[(Cloud SQL PostgreSQL production: private IP, TLS)]
   RS --> SM[Secret Manager]
   RP --> SM
   RS --> LOG[Cloud Logging]
@@ -33,7 +33,7 @@ flowchart TD
 - **Cloud SQL** has no public address. The app connects over the private network with TLS,
   using an account that can only read and write rows.
 - **Staging and production** are two Cloud Run services and two databases; they share the load
-  balancer and the database instance.
+  balancer, and each has its own database instance.
 
 ## Technology
 
@@ -42,7 +42,7 @@ flowchart TD
 | Application | Python 3.13, Flask, server-rendered templates, no client-side JavaScript |
 | Database | PostgreSQL 17, plain parameterized SQL (psycopg 3), no ORM |
 | Security libraries | argon2-cffi (passwords), Flask-WTF (CSRF), pyotp (TOTP), cryptography (secret encryption), segno (QR code) |
-| Infrastructure | Terraform: Google Cloud (Cloud Run, Cloud SQL, load balancer, Cloud Armor, Secret Manager, Certificate Manager, Logging) and Cloudflare |
+| Infrastructure | Terraform: Google Cloud (Cloud Run, Cloud SQL, load balancer, Cloud Armor, Secret Manager, Certificate Manager, Logging); Cloudflare DNS managed by hand. The Terraform lives in the [infrastructure repository](https://github.com/wexuu/infra-websec) |
 | CI/CD | GitHub Actions: ruff, pytest, Semgrep, pip-audit, gitleaks, Trivy, OWASP ZAP |
 
 ## Repository layout
@@ -51,22 +51,25 @@ flowchart TD
 |------|---------|
 | `app/` | The Flask application (routes, sessions, lockout, 2FA, templates, schema, admin commands) |
 | `tests/` | Automated tests, most of them security tests |
-| `terraform/bootstrap/` | Applied once by hand: state bucket, network, image registry, pipeline login |
-| `terraform/main/` | Applied and destroyed only by the pipeline: everything else |
-| `.github/workflows/` | Pull-request checks, deploy, destroy, evidence scans |
+| `.github/workflows/` | Pull-request checks, release to staging, release to production |
+
+The Terraform and the infrastructure pipelines (apply, destroy, security scans) are in the
+separate repository [wexuu/infra-websec](https://github.com/wexuu/infra-websec).
 
 ## Pipeline
 
-- **Every pull request:** lint, tests, SAST (Semgrep), dependency audit (pip-audit), secret scan
-  (gitleaks), container build and image scan (Trivy), Terraform scan and validation.
-- **Merge to main:** Terraform apply → build and scan the image → deploy to staging → ZAP scan
-  as a gate → manual approval → deploy the same image to production.
-- **Destroy:** a manual workflow with a typed confirmation and an approval, used to shut the
-  environment down between sessions.
+- **Every pull request (into `staging` or `main`):** lint, tests, SAST (Semgrep), dependency audit
+  (pip-audit), secret scan (gitleaks), container build and image scan (Trivy), a check that pull
+  requests into `main` come from `staging`, and a comment with the results.
+- **Merge to `staging`:** build and scan the image → push → database migration → deploy to
+  staging → ZAP scan as a gate.
+- **Merge to `main` (through a pull request from `staging`):** manual approval → build a new
+  image (it does not reuse the staging image) → scan → push → production database migration →
+  deploy to production.
+- **Infrastructure changes and the destroy workflow** are in the
+  [infrastructure repository](https://github.com/wexuu/infra-websec).
 
 ## Division of work
-
-To be filled in by the team: who was responsible for which part.
 
 - Jakub Dziwoki, Stanislaw Trojanowski: Reviewed the application and its source code, including its functionality, implementation and security mechanisms.
 - Jakub Wysocki: Reviewed the cloud deployment and infrastructure, including the configuration and deployment process.
