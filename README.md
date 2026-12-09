@@ -1,4 +1,4 @@
-[Prezentacja (PDF)](prezentacja.pdf)
+[Prezentacja (PDF)](prezentacja.pdf) · [Raport z testu penetracyjnego (PDF)](raport-pentest.pdf)
 
 # Forum — secure web application lab project
 
