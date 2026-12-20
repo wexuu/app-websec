@@ -5,7 +5,7 @@ argon2-cffi==25.1.0
 cryptography==50.0.2
 gunicorn==27.0.1
 psycopg[binary]==3.3.9
-pyotp==2.10.0
+pyotp==2.12.5
 segno==1.6.6
 # Pinned because Flask, Flask-WTF, argon2-cffi and cryptography need them;
 # listed so the build is repeatable.
