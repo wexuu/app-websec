@@ -2,7 +2,7 @@
 # 3.13.18, checked 2026-11-13), so every build uses exactly the same image.
 # Dependabot (the "docker" ecosystem) opens a PR when the tag points to a new
 # digest, which keeps security fixes coming.
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 # No .pyc files, and logs go straight to stdout (Cloud Run reads stdout).
 ENV PYTHONDONTWRITEBYTECODE=1 \
